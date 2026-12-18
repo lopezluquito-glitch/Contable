@@ -1,0 +1,12 @@
+SISTEMA CONTABLE LUIS - Inventario AF 2026 (DIRINCIB PNP)
+
+WINDOWS
+ 1. Descomprima la carpeta completa (no ejecute el .bat desde dentro del ZIP).
+ 2. Haga doble clic en  Abrir_Sistema_Contable_Luis.bat
+    Se abre como aplicacion, en su propia ventana. No necesita internet ni instalar nada.
+ 3. Para tener un acceso directo en el Escritorio: clic derecho sobre el .bat > Enviar a > Escritorio (crear acceso directo).
+
+MAC
+ Doble clic en  Abrir_Sistema_Contable_Luis.command  (la primera vez: clic derecho > Abrir).
+
+Requiere Microsoft Edge o Google Chrome. Sus datos y cambios se guardan en su equipo.
