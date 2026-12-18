@@ -268,6 +268,16 @@
   const VIEWS = { resumen: vResumen, informe: vInforme, bienes: vBienes, listados: vListados, pendientes: vPendientes };
   window.INV_ROWS_ORIG = window.INV_ROWS; window.INV_META_ORIG = window.INV_META;
   if (window.claude) { const pb = $('#btn-print'); if (pb) pb.hidden = true; } /* window.print no funciona en el marco de la página publicada */
+  /* Instalar como aplicación de escritorio (solo si la app de Claude para escritorio lo ofrece) */
+  (async () => {
+    try {
+      const d = window.claude && window.claude.use ? await window.claude.use('desktop') : null;
+      if (!d || !d.install) return;
+      const st = await d.install.state(), b = $('#btn-install');
+      if (st === 'available') { b.hidden = false; b.textContent = 'Instalar como aplicación'; b.onclick = () => d.install.request(); }
+      else if (st === 'installed' && d.install.open) { b.hidden = false; b.textContent = 'Abrir aplicación'; b.onclick = () => d.install.open(); }
+    } catch (e) { /* sin app de escritorio */ }
+  })();
   recompute();
   const h = (location.hash || '').slice(1);
   show(VIEWS[h] ? h : 'resumen');
