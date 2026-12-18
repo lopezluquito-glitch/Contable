@@ -37,7 +37,7 @@
           h.push('<p class="c' + (b.right ? ' r' : '') + '" style="' + (b.b ? 'font-weight:700;' : '') + (b.i ? 'font-style:italic;' : '') + (b.u ? 'text-decoration:underline;' : '') + (b.size ? 'font-size:' + b.size + 'pt;' : '') + (b.after ? 'margin-bottom:' + b.after / 20 + 'pt;' : '') + '">' + spansHTML(b.text) + '</p>');
           break;
         case 'meta':
-          h.push('<table class="meta">' + b.rows.map((r) => '<tr><td class="ml"><b>' + esc(r[0]) + '</b></td><td class="mc">:</td><td>' + r[1].split('\n').map((l) => '<div>' + spansHTML(l) + '</div>').join('') + '</td></tr>').join('') + '</table><hr>');
+          h.push('<table class="meta">' + b.rows.map((r) => '<tr><td class="ml"><b>' + esc(r[0]) + '</b></td><td class="mc">:</td><td>' + r[1].split('\n').map((l) => '<div>' + spansHTML(l) + '</div>').join('') + '</td></tr>').join('') + '</table>' + (b.nohr ? '' : '<hr>'));
           break;
         case 'h':
           h.push('<p class="it h" style="padding-left:' + textOff(0) + 'cm;text-indent:-' + STEP + 'cm"><b><span class="lb" style="width:' + STEP + 'cm">' + esc(b.n) + '</span>' + spansHTML(b.text) + '</b></p>');
@@ -75,7 +75,8 @@
   }
 
   /* ======================= DOCX ======================= */
-  function toDocx(blocks, docx) {
+  function toDocx(blocks, docx, opts) {
+    opts = opts || {};
     const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ShadingType, Header, Footer, PageNumber, TabStopType, TableLayoutType, VerticalAlign } = docx;
     const tw = (cm) => Math.round(cm * 567);
     const FONT = 'Arial';
@@ -103,7 +104,7 @@
             ],
           }));
           kids.push(new Table({ width: { size: tw(PAGE_W), type: WidthType.DXA }, columnWidths: [tw(2.2), tw(0.5), tw(PAGE_W - 2.7)], layout: TableLayoutType.FIXED, borders: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none }, rows }));
-          kids.push(new Paragraph({ spacing: { after: 120 }, border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: '000000', space: 1 } }, children: [] }));
+          if (!b.nohr) kids.push(new Paragraph({ spacing: { after: 120 }, border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: '000000', space: 1 } }, children: [] }));
           break;
         }
         case 'h':
@@ -165,12 +166,12 @@
     });
 
     const doc = new Document({
-      creator: 'DIRINCIB PNP', title: 'Informe Final de Inventario AF 2026',
+      creator: 'DIRINCIB PNP', title: opts.title || 'Informe Final de Inventario AF 2026',
       styles: { default: { document: { run: { font: FONT, size: 24 }, paragraph: { spacing: { line: 264 } } } } },
       sections: [{
         properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: tw(2.5), bottom: tw(2.2), left: tw(3), right: tw(2), header: tw(1.1), footer: tw(1.0) } } },
         headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: '“Año de la recuperación y consolidación de la economía peruana”', font: FONT, size: 18, italics: true })] })] }) },
-        footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Informe Final de Inventario AF 2026 – DIRINCIB PNP · Página ', font: FONT, size: 16 }), new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 16 }), new TextRun({ text: ' de ', font: FONT, size: 16 }), new TextRun({ children: [PageNumber.TOTAL_PAGES], font: FONT, size: 16 })] })] }) },
+        footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: (opts.footer || 'Informe Final de Inventario AF 2026 – DIRINCIB PNP') + ' · Página ', font: FONT, size: 16 }), new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 16 }), new TextRun({ text: ' de ', font: FONT, size: 16 }), new TextRun({ children: [PageNumber.TOTAL_PAGES], font: FONT, size: 16 })] })] }) },
         children: kids,
       }],
     });

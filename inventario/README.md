@@ -9,9 +9,11 @@ Directiva N° 0006-2021-EF/54.01).
 2. **Resumen**: cumplimiento del oficio, avance de verificación, estado, divisiones e inmuebles.
 3. **Informe**: vista previa del informe. Complete a la izquierda los datos que el Formato no trae
    (N° de informe, Presidente del Subcomité, firmas, designación, cronograma). Botón **Descargar Word (.docx)**.
-4. **Bienes** / **Listados**: consulta y CSV con código patrimonial y denominación.
-5. **Pendientes**: lo que el Formato no resuelve (bienes sin verificar, conciliación con el SIGA, etc.).
-6. **Importar Excel**: cargue una versión actualizada del Formato N° 07 (hoja `ANEXO 07`) y todo se recalcula.
+4. **Oficio**: oficio de respuesta al Oficio N° 365-2026 (remite el Formato N° 07 y el Informe) con las cifras del inventario.
+   **Descargar todo (ZIP)** (arriba) baja oficio + informe en Word y el Anexo 7 en Excel de una vez.
+5. **Bienes** / **Listados**: consulta y CSV con código patrimonial y denominación.
+6. **Pendientes**: lo que el Formato no resuelve (bienes sin verificar, conciliación con el SIGA, etc.).
+7. **Importar Excel**: cargue una versión actualizada del Formato N° 07 (hoja `ANEXO 07`) y todo se recalcula.
 
 ## Reglas de cálculo
 - Código patrimonial = 12 dígitos (bien del SIGA). Código interno (`INT_`, `SOB-`) = sobrante.
@@ -22,5 +24,6 @@ Directiva N° 0006-2021-EF/54.01).
 ## Archivos
 - `js/data.js` – datos del Formato N° 07 (generado con `tools/build_data.py`).
 - `js/analisis.js` – cálculo de todas las cifras. `js/informe.js` – contenido del informe. `js/render.js` – HTML y Word.
-- `tools/generar_docx.js` – `node tools/generar_docx.js` genera el Word sin abrir el navegador.
+- `js/export.js` – ZIP y Anexo 7 en Excel para la descarga masiva.
+- `tools/generar_docx.js` – `node tools/generar_docx.js` genera el informe y el oficio en Word sin abrir el navegador.
 - `vendor/` – docx (MIT) y SheetJS (Apache-2.0), incluidos para que funcione sin internet.

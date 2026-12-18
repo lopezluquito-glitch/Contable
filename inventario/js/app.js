@@ -18,8 +18,9 @@
     window.INV_META = meta;
     A = Inv.analizar(rows, { digital: params.digital, vidaUtil: params.vidaUtil, anioRef: params.anioRef });
     A.blocks = Informe.buildInforme(A, params);
+    A.oficio = Informe.buildOficio(A, params);
     A.phCount = (Render.toHTML(A.blocks).match(/class="ph"/g) || []).length;
-    dirty = { resumen: 1, informe: 1, bienes: 1, listados: 1, pendientes: 1 };
+    dirty = { resumen: 1, informe: 1, oficio: 1, bienes: 1, listados: 1, pendientes: 1 };
     $('#badge-pend').textContent = A.pendList.filter((p) => p.nivel === 'critico').length || '';
     const d = Math.ceil((new Date(OCP.plazo + 'T23:59:59') - new Date()) / 864e5);
     $('#deadline').textContent = d >= 0 ? 'Plazo 10/01/2027 · faltan ' + d + ' días' : 'Plazo 10/01/2027 · vencido hace ' + (-d) + ' días';
@@ -127,34 +128,62 @@
     { k: 'digital', l: 'Ubicados con verificación digital (cantidad)', t: 'number' },
     { k: 'vidaUtil', l: 'Vida útil referencial (años) para «vida útil cumplida»', t: 'number' },
   ];
-  function buildForm() {
-    $('#form-datos').innerHTML = FIELDS.map((f) => {
+  const OF_FIELDS = [
+    { k: 'nroOficio', l: 'N° de oficio', ph: 'Ej.: 123' },
+    { k: 'fecha', l: 'Fecha', t: 'date' },
+    { k: 'paraNombre', l: 'Destinatario (grado, nombres y apellidos)' },
+    { k: 'nroInforme', l: 'N° del Informe Final de Inventario', ph: 'Ej.: 001' },
+    { k: 'folios', l: 'Folios del informe', ph: 'Cantidad' },
+    { k: 'firmante', l: 'Firma: Director de la DIRINCIB PNP', ph: 'Grado, nombres y apellidos' },
+  ];
+  function renderForm(sel, fields, pre) {
+    $(sel).innerHTML = fields.map((f) => {
       if (f.sep) return '<div class="sep">' + f.sep + '</div>';
-      const id = 'f_' + f.k, v = params[f.k] == null ? '' : params[f.k];
+      const id = pre + '_' + f.k, v = params[f.k] == null ? '' : params[f.k];
       if (f.t === 'area') return '<label for="' + id + '">' + f.l + '</label><textarea id="' + id + '" data-k="' + f.k + '" placeholder="' + esc(f.ph || '') + '">' + esc(v) + '</textarea>';
       return '<label for="' + id + '">' + f.l + '</label><input id="' + id + '" data-k="' + f.k + '" type="' + (f.t || 'text') + '"' + (f.t === 'number' ? ' min="0"' : '') + ' placeholder="' + esc(f.ph || '') + '" value="' + esc(v) + '">';
     }).join('');
   }
+  const buildForm = () => renderForm('#form-datos', FIELDS, 'f');
   let tmr;
-  $('#form-datos').addEventListener('input', (e) => {
+  function onFormInput(e) {
     const k = e.target.dataset.k; if (!k) return;
     params[k] = e.target.type === 'number' ? (parseInt(e.target.value, 10) || 0) : e.target.value;
+    $$('[data-k="' + k + '"]').forEach((el) => { if (el !== e.target) el.value = params[k]; });
     saveParams(); clearTimeout(tmr);
-    tmr = setTimeout(() => { recompute(); dirty.informe = 0; renderPaper(); dirty.resumen = 1; }, 200);
-  });
+    tmr = setTimeout(() => {
+      recompute();
+      if ($('#form-datos').children.length) { dirty.informe = 0; renderPaper(); }
+      if ($('#form-oficio').children.length) { dirty.oficio = 0; renderOficio(); }
+    }, 200);
+  }
+  $('#form-datos').addEventListener('input', onFormInput);
+  $('#form-oficio').addEventListener('input', onFormInput);
   $('#btn-datos-reset').addEventListener('click', () => {
-    params = Object.assign({}, Informe.DEFAULTS); saveParams(); recompute(); buildForm(); dirty.informe = 0; renderPaper(); toast('Datos del informe restablecidos');
+    params = Object.assign({}, Informe.DEFAULTS); saveParams(); recompute(); buildForm(); renderForm('#form-oficio', OF_FIELDS, 'o'); dirty.informe = 0; dirty.oficio = 0; renderPaper(); renderOficio(); toast('Datos restablecidos');
   });
   function renderPaper() {
     $('#paper').innerHTML = Render.toHTML(A.blocks);
     $('#ph-count').textContent = $$('mark.ph', $('#paper')).length;
   }
+  function renderOficio() {
+    $('#paper-of').innerHTML = Render.toHTML(A.oficio);
+    $('#ph-count-of').textContent = $$('mark.ph', $('#paper-of')).length;
+  }
   function vInforme() { buildForm(); renderPaper(); }
+  function vOficio() { renderForm('#form-oficio', OF_FIELDS, 'o'); renderOficio(); }
   let zoom = 1;
   const setZoom = (z) => { zoom = Math.min(1.4, Math.max(0.5, z)); $('#paper').style.zoom = zoom; };
   $('#zoom-in').addEventListener('click', () => setZoom(zoom + 0.1));
   $('#zoom-out').addEventListener('click', () => setZoom(zoom - 0.1));
   $('#btn-print').addEventListener('click', () => window.print());
+  $('#btn-docx-of').addEventListener('click', async () => {
+    try {
+      const doc = Render.toDocx(A.oficio, window.docx, { footer: 'Oficio de respuesta – Inventario AF 2026 – DIRINCIB PNP', title: 'Oficio de respuesta – Inventario AF 2026' });
+      download(await window.docx.Packer.toBlob(doc), 'Oficio_Respuesta_Inventario_AF2026_DIRINCIB.docx');
+      toast('Word generado');
+    } catch (err) { console.error(err); toast('No se pudo generar el Word: ' + err.message); }
+  });
   $('#btn-docx').addEventListener('click', async () => {
     try {
       const doc = Render.toDocx(A.blocks, window.docx);
@@ -162,6 +191,25 @@
       download(blob, 'Informe_Final_Inventario_AF2026_DIRINCIB.docx');
       toast('Word generado');
     } catch (err) { console.error(err); toast('No se pudo generar el Word: ' + err.message); }
+  });
+
+  /* ---------------- DESCARGA MASIVA ---------------- */
+  $('#btn-zip').addEventListener('click', async () => {
+    const btn = $('#btn-zip'); btn.disabled = true; const txt = btn.textContent; btn.textContent = 'Preparando…';
+    try {
+      const u8 = async (blobOrBuf) => new Uint8Array(blobOrBuf instanceof Blob ? await blobOrBuf.arrayBuffer() : blobOrBuf);
+      const informe = await window.docx.Packer.toBlob(Render.toDocx(A.blocks, window.docx));
+      const oficio = await window.docx.Packer.toBlob(Render.toDocx(A.oficio, window.docx, { footer: 'Oficio de respuesta – Inventario AF 2026 – DIRINCIB PNP', title: 'Oficio de respuesta – Inventario AF 2026' }));
+      const xlsx = Exp.anexo7(window.XLSX, rows, meta);
+      const zip = Exp.makeZip([
+        { name: '1_Oficio_Respuesta_Inventario_AF2026.docx', data: await u8(oficio) },
+        { name: '2_Informe_Final_Inventario_AF2026.docx', data: await u8(informe) },
+        { name: '3_Anexo_07_Formato_Inventario_AF2026.xlsx', data: await u8(xlsx) },
+      ]);
+      await download(zip, 'Inventario_AF2026_DIRINCIB_oficio_informe_anexo7.zip');
+      toast('ZIP con oficio, informe y Anexo 7 generado');
+    } catch (err) { console.error(err); toast('No se pudo generar el ZIP: ' + err.message); }
+    btn.disabled = false; btn.textContent = txt;
   });
 
   /* ---------------- BIENES ---------------- */
@@ -265,7 +313,7 @@
   });
 
   /* ---------------- arranque ---------------- */
-  const VIEWS = { resumen: vResumen, informe: vInforme, bienes: vBienes, listados: vListados, pendientes: vPendientes };
+  const VIEWS = { resumen: vResumen, informe: vInforme, oficio: vOficio, bienes: vBienes, listados: vListados, pendientes: vPendientes };
   window.INV_ROWS_ORIG = window.INV_ROWS; window.INV_META_ORIG = window.INV_META;
   if (window.claude) { const pb = $('#btn-print'); if (pb) pb.hidden = true; } /* window.print no funciona en el marco de la página publicada */
   /* Instalar como aplicación de escritorio (solo si la app de Claude para escritorio lo ofrece) */

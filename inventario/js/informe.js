@@ -18,6 +18,7 @@
     presidente: '', jefeLog: '', jefeOfad: '',
     resolucion: '', cronograma: '', acciones: '',
     digital: 0, vidaUtil: 10, anioRef: 2026,
+    nroOficio: '', folios: '', firmante: 'General PNP Julio Cesar BECERRA CAMARA',
   };
 
   function buildInforme(A, Pin) {
@@ -287,6 +288,61 @@
     return B;
   }
 
-  const Informe = { buildInforme, DEFAULTS, fechaLarga, fechaCorta };
+
+  /* Oficio de respuesta al Oficio N° 365-2026: remite el Formato N° 07 y el Informe Final */
+  function buildOficio(A, Pin) {
+    const P = Object.assign({}, DEFAULTS, Pin || {});
+    const B = [];
+    const ph = (v, txt) => (v && String(v).trim() ? String(v).trim() : '[[' + txt + ']]');
+    const nInf = ph(P.nroInforme, '___');
+    const adq = A.adq.reduce((s, x) => s + x.dif, 0);
+    B.push({ k: 'center', text: 'POLICÍA NACIONAL DEL PERÚ', b: true });
+    B.push({ k: 'center', text: 'DIRECCIÓN NACIONAL DE INVESTIGACIÓN CRIMINAL', b: true });
+    B.push({ k: 'center', text: 'DIRECCIÓN DE INVESTIGACIÓN DEL CIBERCRIMEN PNP', b: true, after: 160 });
+    B.push({ k: 'center', text: '“Año de la recuperación y consolidación de la economía peruana”', i: true, size: 10, after: 240 });
+    B.push({ k: 'center', text: 'Lima, ' + fechaLarga(P.fecha), right: true, after: 200 });
+    B.push({ k: 'center', text: 'OFICIO N° ' + ph(P.nroOficio, '___') + '-2026-DIRINCIB PNP', b: true, u: true, after: 240 });
+    B.push({
+      nohr: true, k: 'meta', rows: [
+        ['SEÑOR', ['**' + ph(P.paraNombre, 'Grado, nombres y apellidos') + '**', 'Jefe de Administración de la U.E. N° 026 – DIREICAJ PNP'].join('\n')],
+        ['ASUNTO', 'Remite Formato N° 07 e Informe Final de Inventario de Bienes Muebles Patrimoniales AF 2026 de la DIRINCIB PNP.'],
+        ['REF.', [
+          'a) ' + OCP.oficio + ', del ' + OCP.oficioFecha + '.',
+          'b) ' + OCP.directiva + ' y su Anexo N° 06.',
+          'c) Informe Final de Inventario N° ' + nInf + '-2026-DIRINCIB PNP/SUBCOMITÉ DE INVENTARIO.',
+        ].join('\n')],
+      ],
+    });
+    B.push({ k: 'para', lvl: -1, text: 'Tengo el honor de dirigirme a usted, para saludarlo cordialmente y, en atención al documento de la referencia a), remitirle el Formato N° 07 (Anexo 07) y el Informe Final de Inventario de Bienes Muebles Patrimoniales AF 2026 de la DIRINCIB PNP, elaborados por el Subcomité de Inventario conforme a la ' + OCP.directiva + ' y su Anexo N° 06.' });
+
+    B.push({ k: 'item', lvl: 0, n: 'A.', text: 'Documentos que se remiten', b: true });
+    B.push({ k: 'item', lvl: 1, n: '1.', text: 'Informe Final de Inventario N° ' + nInf + '-2026-DIRINCIB PNP/SUBCOMITÉ DE INVENTARIO, en ' + ph(P.folios, 'N°') + ' folios, con los Anexos 1 al 5 (los Anexos 1 al 3 en archivo digital).' });
+    B.push({ k: 'item', lvl: 1, n: '2.', text: 'Formato N° 07 (Anexo 07) con ' + fmt(A.total) + ' bienes, en físico y en digital (Excel).' });
+
+    B.push({ k: 'item', lvl: 0, n: 'B.', text: 'Resultados principales del inventario', b: true });
+    const R = [
+      'El Formato N° 07 consigna ' + fmt(A.total) + ' bienes: ' + fmt(A.pat.length) + ' con código patrimonial (SIGA) y ' + fmt(A.sob.length) + ' sobrantes con código interno.',
+      'Se verificaron ' + fmt(A.verificados.length) + ' bienes (' + Inv.pct(A.verificados.length, A.total) + ' %): ' + fmt(A.ubicados.length) + ' ubicados y ' + fmt(A.sobVer.length) + ' sobrantes.',
+      'De los ' + fmt(A.ubicados.length) + ' bienes ubicados, ' + fmt(A.t22.Bueno) + ' están en buen estado, ' + fmt(A.t22.Regular) + ' en estado regular y ' + fmt(A.t22.Malo) + ' en mal estado. No se marcó ningún bien como faltante.',
+      'Se proponen para baja ' + fmt(A.maloRows.length) + ' bienes en estado malo o chatarra, y ' + fmt(A.vidaUtilRows.length) + ' bienes tienen vida útil cumplida hace más de un año (listados en los Anexos 4 y 5 del informe).',
+      'El usuario final está identificado en ' + fmt(A.conUser) + ' bienes (' + Inv.pct(A.conUser, A.total) + ' %) y ' + fmt(A.dirRegistrada) + ' bienes tienen dirección de inmueble registrada.',
+    ];
+    R.forEach((t, i) => B.push({ k: 'item', lvl: 1, n: (i + 1) + '.', text: t }));
+
+    const O = [];
+    if (A.pendientes.length) O.push('A la fecha ' + fmt(A.pendientes.length) + ' bienes figuran sin verificar (' + fmt(A.patPend.length) + ' con código patrimonial y ' + fmt(A.sobPend.length) + ' sobrantes). El Subcomité continuará su verificación y remitirá a esa Oficina el Formato N° 07 y el informe actualizados dentro del plazo establecido (' + fechaCorta(OCP.plazo) + ').');
+    if (A.difSiga) O.push('Frente a los ' + fmt(OCP.siga) + ' bienes SIGA al ' + OCP.fechaSiga + ', el Formato N° 07 consigna ' + fmt(A.pat.length) + ' con código patrimonial: la diferencia de ' + fmt(A.difSiga) + ' bienes y las diferencias en las adquisiciones 2026 (' + fmt(adq) + ' bienes) deben conciliarse con el Formato N° 07 prellenado por esa Oficina.');
+    if (O.length) {
+      B.push({ k: 'item', lvl: 0, n: 'C.', text: 'Observaciones', b: true });
+      O.forEach((t, i) => B.push({ k: 'item', lvl: 1, n: (i + 1) + '.', text: t }));
+    }
+    B.push({ k: 'para', lvl: -1, text: 'La información se remite en físico, suscrita por el Jefe de Logística de la unidad policial y por el Jefe de la OFAD de la DIRINCIB PNP, y en digital al correo ' + OCP.correo + ', dentro del plazo establecido.', before: 120 });
+    B.push({ k: 'para', lvl: -1, text: 'Sin otro particular, hago propicia la oportunidad para expresarle los sentimientos de mi especial consideración y deferente estima.' });
+    B.push({ k: 'center', text: 'Dios guarde a Ud.', right: true, after: 100, keep: true });
+    B.push({ k: 'sig', items: [{ name: ph(P.firmante, 'Grado, nombres y apellidos'), role: 'Director de la DIRINCIB PNP', ph: 'Grado, nombres y apellidos' }] });
+    return B;
+  }
+
+  const Informe = { buildInforme, buildOficio, DEFAULTS, fechaLarga, fechaCorta };
   if (typeof module !== 'undefined' && module.exports) module.exports = Informe; else root.Informe = Informe;
 })(typeof window !== 'undefined' ? window : globalThis);
