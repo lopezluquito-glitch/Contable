@@ -1,0 +1,26 @@
+# Inventario patrimonial AF 2026 – DIRINCIB PNP
+
+Sistema web (sin servidor, sin instalación) que arma el **Informe Final de Inventario** a partir del
+Formato N° 07 (Anexo 07), con la estructura del Anexo 01 del Oficio N° 365-2026 (Anexo N° 06 de la
+Directiva N° 0006-2021-EF/54.01).
+
+## Uso
+1. Abra `index.html` en Chrome o Edge (doble clic).
+2. **Resumen**: cumplimiento del oficio, avance de verificación, estado, divisiones e inmuebles.
+3. **Informe**: vista previa del informe. Complete a la izquierda los datos que el Formato no trae
+   (N° de informe, Presidente del Subcomité, firmas, designación, cronograma). Botón **Descargar Word (.docx)**.
+4. **Bienes** / **Listados**: consulta y CSV con código patrimonial y denominación.
+5. **Pendientes**: lo que el Formato no resuelve (bienes sin verificar, conciliación con el SIGA, etc.).
+6. **Importar Excel**: cargue una versión actualizada del Formato N° 07 (hoja `ANEXO 07`) y todo se recalcula.
+
+## Reglas de cálculo
+- Código patrimonial = 12 dígitos (bien del SIGA). Código interno (`INT_`, `SOB-`) = sobrante.
+- Verificado = la observación no contiene «SIN VERIFICAR». Ubicados = código patrimonial verificado.
+- Vida útil cumplida hace más de un año = adquirido hasta (año de referencia − vida útil − 1); por defecto 10 años → hasta 2015.
+- Causales de baja (cuadro M) son una propuesta: dependen del informe técnico.
+
+## Archivos
+- `js/data.js` – datos del Formato N° 07 (generado con `tools/build_data.py`).
+- `js/analisis.js` – cálculo de todas las cifras. `js/informe.js` – contenido del informe. `js/render.js` – HTML y Word.
+- `tools/generar_docx.js` – `node tools/generar_docx.js` genera el Word sin abrir el navegador.
+- `vendor/` – docx (MIT) y SheetJS (Apache-2.0), incluidos para que funcione sin internet.

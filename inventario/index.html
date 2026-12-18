@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventario Patrimonial AF 2026 – DIRINCIB PNP</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="mark" aria-hidden="true">PNP</div>
+    <div>
+      <h1>Inventario de Bienes Muebles Patrimoniales AF 2026</h1>
+      <p>DIRINCIB PNP · Informe Final de Inventario · Oficio N° 365-2026-COMOPPOL-PNP/DIRNIC-U.E.026-DIREICAJ-UNIADM-AA-SAB</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <div class="deadline" id="deadline"></div>
+    <label class="btn ghost" for="file-xlsx" title="Cargar otro Formato N° 07 (Excel) para recalcular todo">Importar Excel</label>
+    <input type="file" id="file-xlsx" accept=".xlsx,.xlsm" hidden>
+    <button class="btn ghost" id="btn-reset" title="Volver al Formato N° 07 original">Datos originales</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" id="tabs">
+  <button role="tab" data-v="resumen" class="on">Resumen</button>
+  <button role="tab" data-v="informe">Informe</button>
+  <button role="tab" data-v="bienes">Bienes</button>
+  <button role="tab" data-v="listados">Listados</button>
+  <button role="tab" data-v="pendientes">Pendientes <span class="badge" id="badge-pend"></span></button>
+</nav>
+
+<main>
+  <section id="v-resumen" class="view"></section>
+
+  <section id="v-informe" class="view" hidden>
+    <div class="inf-layout">
+      <aside class="inf-side">
+        <h2>Datos del informe</h2>
+        <p class="hint">Se aplican de inmediato al informe y al Word. Los campos vacíos salen resaltados en amarillo para completarlos.</p>
+        <form id="form-datos" autocomplete="off"></form>
+        <button class="btn ghost small" id="btn-datos-reset" type="button">Restablecer datos</button>
+      </aside>
+      <div class="inf-main">
+        <div class="inf-bar">
+          <div><b id="ph-count">0</b> campos por completar</div>
+          <div class="grow"></div>
+          <button class="btn ghost small" id="zoom-out" title="Reducir">−</button>
+          <button class="btn ghost small" id="zoom-in" title="Ampliar">+</button>
+          <button class="btn ghost" id="btn-print">Imprimir / PDF</button>
+          <button class="btn primary" id="btn-docx">Descargar Word (.docx)</button>
+        </div>
+        <div class="paper-wrap"><article class="paper" id="paper"></article></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-bienes" class="view" hidden>
+    <div class="filters" id="filters"></div>
+    <div class="tbl-info"><span id="bienes-count"></span><div class="grow"></div><button class="btn ghost small" id="btn-csv-filtrado">Descargar CSV de lo filtrado</button></div>
+    <div class="tbl-scroll"><table class="grid" id="grid"></table></div>
+    <div class="pager" id="pager"></div>
+  </section>
+
+  <section id="v-listados" class="view" hidden></section>
+  <section id="v-pendientes" class="view" hidden></section>
+</main>
+
+<footer class="foot">Los datos se procesan solo en este navegador: no se envían a ningún servidor. Cifras calculadas del Formato N° 07 (Anexo 07) cargado.</footer>
+
+<script src="vendor/docx.iife.js"></script>
+<script src="vendor/xlsx.mini.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/analisis.js"></script>
+<script src="js/informe.js"></script>
+<script src="js/render.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
