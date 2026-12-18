@@ -26,7 +26,16 @@
   }
   const saveParams = () => { try { localStorage.setItem(LS_P, JSON.stringify(params)); } catch (e) { /* ok */ } };
   function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 3200); }
-  function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+  async function download(blob, name) {
+    /* En una página publicada (marco restringido) las descargas pasan por la capacidad «downloads». */
+    let dl = null;
+    try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { dl = null; }
+    if (dl) {
+      try { await dl.save({ filename: name, data: blob }); } catch (e) { if (!e || e.code !== 'declined') toast('No se pudo guardar: ' + ((e && (e.message || e.code)) || 'error')); }
+      return;
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
 
   /* ---------------- pestañas ---------------- */
   function show(v) {
@@ -151,7 +160,7 @@
       const doc = Render.toDocx(A.blocks, window.docx);
       const blob = await window.docx.Packer.toBlob(doc);
       download(blob, 'Informe_Final_Inventario_AF2026_DIRINCIB.docx');
-      toast('Word generado: Informe_Final_Inventario_AF2026_DIRINCIB.docx');
+      toast('Word generado');
     } catch (err) { console.error(err); toast('No se pudo generar el Word: ' + err.message); }
   });
 
@@ -258,6 +267,7 @@
   /* ---------------- arranque ---------------- */
   const VIEWS = { resumen: vResumen, informe: vInforme, bienes: vBienes, listados: vListados, pendientes: vPendientes };
   window.INV_ROWS_ORIG = window.INV_ROWS; window.INV_META_ORIG = window.INV_META;
+  if (window.claude) { const pb = $('#btn-print'); if (pb) pb.hidden = true; } /* window.print no funciona en el marco de la página publicada */
   recompute();
   const h = (location.hash || '').slice(1);
   show(VIEWS[h] ? h : 'resumen');
