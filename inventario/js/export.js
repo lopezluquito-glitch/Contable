@@ -1,4 +1,4 @@
-/* Descarga masiva: Informe (Word), Oficio (Word) y Anexo 7 (Excel) en un solo ZIP.
+/* Descarga masiva: Informe (Word), Oficio (Word) y Anexo 7 (Excel original, sin cambios) en un solo ZIP.
  * ZIP sin compresión (los .docx y .xlsx ya vienen comprimidos), escrito a mano: no necesita librerías. */
 (function (root) {
   'use strict';
@@ -33,30 +33,6 @@
     return new Blob(parts.concat(central, [new Uint8Array(e.buffer)]), { type: 'application/zip' });
   }
 
-  const KEYS = ['n', 'cod', 'den', 'marca', 'modelo', 'tipo', 'color', 'serie', 'dim', 'otros', 'cond', 'est', 'sit', 'obs', 'placa', 'rod', 'oc', 'nea', 'pecosa', 'anio', 'dpto', 'prov', 'dist', 'dir', 'unidad', 'div', 'dpol', 'ofi', 'grado', 'user'];
-  const HEAD = ['N° DE ORDEN', 'CÓDIGO PATRIMONIAL', 'DENOMINACIÓN', 'MARCA', 'MODELO', 'TIPO', 'COLOR', 'SERIE', 'DIMENSIONES', 'OTROS', 'CONDICIÓN DE USO (1)', 'ESTADO DE CONSERVACIÓN (2)(3)', 'SITUACIÓN DEL BIEN EN DESUSO (4)', 'OBSERVACIÓN', 'PLACA INTERNA', 'PLACA DE RODAJE', 'ORDEN DE COMPRA', 'NEA', 'PECOSA', 'AÑO DE ADQUI-SICIÓN', 'DPTO.', 'PROVINCIA', 'DISTRITO', 'DIRECCIÓN DEL INMUEBLE', 'UNIDAD POLICIAL', 'DIVISIÓN POLICIAL', 'DPTO. POLICIAL', 'OFICINA', 'GRADO', 'USUARIO FINAL'];
-
-  /** Anexo N° 07 en Excel con los datos actuales del sistema (se puede volver a importar). */
-  function anexo7(XLSX, rows, meta) {
-    meta = meta || {};
-    const aoa = [];
-    for (let i = 0; i < 10; i++) aoa.push([]);
-    aoa[0][0] = 'ANEXO N° 07';
-    aoa[1][0] = 'FORMATO DE FICHA DE LEVANTAMIENTO DE INFORMACIÓN — INVENTARIO PATRIMONIAL 2026';
-    aoa[2][0] = 'Inventario físico 2026 · ' + rows.length + ' bienes';
-    aoa[3][0] = 'ENTIDAD:'; aoa[3][3] = meta.entidad || 'DIRINCIB PNP'; aoa[3][12] = 'FECHA:'; aoa[3][16] = meta.fecha || '';
-    aoa[7][0] = 'TOTAL DE BIENES:'; aoa[7][3] = rows.length;
-    aoa.push(HEAD);
-    rows.forEach((r) => aoa.push(KEYS.map((k) => (r[k] == null ? null : r[k]))));
-    aoa.push([]);
-    aoa.push(['(1) Uso (U), Desuso (D).   (2) El estado es consignado en base a la siguiente escala: Bueno, Regular, Malo, Chatarra y RAEE.']);
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [6, 16, 44, 14, 16, 10, 10, 18, 14, 10, 8, 12, 10, 36, 10, 10, 12, 10, 10, 8, 10, 10, 12, 44, 12, 40, 10, 12, 8, 34].map((w) => ({ wch: w }));
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'ANEXO 07');
-    return XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-  }
-
-  const Exp = { makeZip, anexo7, crc32 };
+  const Exp = { makeZip, crc32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = Exp; else root.Exp = Exp;
 })(typeof window !== 'undefined' ? window : globalThis);

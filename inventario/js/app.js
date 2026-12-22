@@ -12,6 +12,12 @@
   try { const o = JSON.parse(localStorage.getItem(LS_D) || 'null'); if (o && o.rows && o.rows.length) { rows = o.rows; meta = o.meta; } } catch (e) { /* sin almacenamiento */ }
   let params = Object.assign({}, Informe.DEFAULTS);
   try { Object.assign(params, JSON.parse(localStorage.getItem(LS_P) || '{}')); } catch (e) { /* sin almacenamiento */ }
+  /* Anexo 7 en Excel: se conserva el archivo tal cual (estructura y formato originales); si se importa otro, se usa ese. */
+  const b64ToU8 = (b) => { const t = atob(b), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; };
+  const u8ToB64 = (u) => { let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(t); };
+  let anexoBytes = b64ToU8(window.ANEXO7_B64), anexoName = window.ANEXO7_NAME;
+  try { const x = JSON.parse(localStorage.getItem('inv2026_xlsx') || 'null'); if (x && x.b64) { anexoBytes = b64ToU8(x.b64); anexoName = x.name; } } catch (e) { /* sin almacenamiento */ }
+  const anexoBlob = () => new Blob([anexoBytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   let A, dirty = {}, current = 'resumen';
 
   function recompute() {
@@ -62,10 +68,10 @@
     const checks = [
       ['ok', 'Informe con la estructura mínima del Anexo N° 06 (capítulos I a IV)', 'Generado a partir del Formato N° 07; revíselo en la pestaña Informe.'],
       ['ok', 'Cantidad de bienes y estado de conservación', fmt(t) + ' bienes: ' + fmt(A.estTodos.Bueno) + ' buenos, ' + fmt(A.estTodos.Regular) + ' regulares, ' + fmt(A.estTodos.Malo) + ' malos, ' + fmt(A.estTodos.Chatarra) + ' chatarra, ' + fmt(A.estTodos['Sin dato']) + ' sin dato.'],
-      [A.dirRegistrada === t ? 'ok' : 'warn', 'Inmuebles donde se ubican los bienes', fmt(A.dirRegistrada) + ' con dirección registrada; ' + fmt(A.dirPresunta) + ' con dirección presunta (*) y ' + fmt(A.dirSin + A.dirInvalida) + ' sin dirección válida.'],
-      [A.sinUser === 0 ? 'ok' : 'warn', 'Usuario final', fmt(A.conUser) + ' bienes con usuario final (' + pct(A.conUser, t) + ' %); ' + fmt(A.sinUser) + ' sin usuario.'],
-      ['ok', 'Relación de bienes en estado malo o con vida útil cumplida (para baja)', fmt(A.maloRows.length) + ' en estado malo/chatarra; ' + fmt(A.vidaUtilRows.length) + ' con ' + A.P.vidaUtil + '+ años de antigüedad.'],
-      [pend === 0 ? 'ok' : 'crit', 'Verificación física de la totalidad de los bienes', pend === 0 ? 'Todos los bienes figuran verificados.' : fmt(pend) + ' bienes figuran «SIN VERIFICAR».'],
+      [A.cap.dir && A.dirRegistrada === t ? 'ok' : 'warn', 'Inmuebles donde se ubican los bienes', A.cap.dir ? fmt(A.dirRegistrada) + ' con dirección registrada; ' + fmt(A.dirPresunta) + ' con dirección presunta (*) y ' + fmt(A.dirSin + A.dirInvalida) + ' sin dirección válida.' : 'El Formato solo declara la ubicación en su cabecera' + (A.meta && A.meta.ubic ? ' (' + A.meta.ubic.dir + ')' : '') + '; no hay dirección por bien.'],
+      [A.cap.user && A.sinUser === 0 ? 'ok' : 'warn', 'Usuario final', A.cap.user ? fmt(A.conUser) + ' bienes con usuario final (' + pct(A.conUser, t) + ' %); ' + fmt(A.sinUser) + ' sin usuario.' : 'El Formato no tiene columna de usuario final; la trazabilidad es solo por división.'],
+      [A.cap.anio ? 'ok' : 'warn', 'Relación de bienes en estado malo o con vida útil cumplida (para baja)', fmt(A.maloRows.length) + ' en estado malo/chatarra; ' + (A.cap.anio ? fmt(A.vidaUtilRows.length) + ' con ' + A.P.vidaUtil + '+ años de antigüedad.' : 'vida útil no determinable (el Formato no trae año de adquisición).')],
+      [pend === 0 ? 'ok' : 'crit', 'Verificación física de la totalidad de los bienes', pend === 0 ? 'Ningún bien figura «SIN VERIFICAR» (el Formato no tiene campo de verificación por bien).' : fmt(pend) + ' bienes figuran «SIN VERIFICAR».'],
       [A.difSiga === 0 ? 'ok' : 'crit', 'Conciliación con los ' + fmt(OCP.siga) + ' bienes SIGA (Oficio N° 365-2026)', A.difSiga === 0 ? 'Sin diferencias.' : 'El Formato tiene ' + fmt(A.pat.length) + ' con código patrimonial: faltan por conciliar ' + fmt(A.difSiga) + '.'],
       [A.phCount === 0 ? 'ok' : 'warn', 'Datos del Subcomité, número de informe y firmas', A.phCount === 0 ? 'Completos.' : fmt(A.phCount) + ' campos por completar en el informe.'],
       ['info', 'Entrega física (firmada por Jefe de Logística y Jefe de la OFAD) y digital a ' + OCP.correo, d >= 0 ? 'Plazo: 10/01/2027 (' + d + ' días).' : 'El plazo del 10/01/2027 ya venció.'],
@@ -73,14 +79,14 @@
     const lab = { ok: 'Cumple', warn: 'Revisar', crit: 'Pendiente', info: 'Entrega' };
     $('#v-resumen').innerHTML =
       '<div class="banner ' + (completo ? 'ok' : 'crit') + '"><div><b>' + (completo ? 'Inventario completo y conciliado' : 'El inventario todavía no está completo') + '</b><p>' +
-      (completo ? 'Todos los bienes están verificados y conciliados con el SIGA.' : 'Hay ' + fmt(pend) + ' bienes sin verificar y ' + fmt(A.difSiga) + ' bienes SIGA por conciliar con la OCP. El informe se genera con lo registrado; revise la pestaña Pendientes antes de firmarlo.') + '</p></div></div>' +
+      (completo ? 'Todos los bienes están verificados y conciliados con el SIGA.' : (pend ? 'Hay ' + fmt(pend) + ' bienes sin verificar y ' + fmt(A.difSiga) + ' bienes SIGA por conciliar con la OCP.' : 'Ningún bien figura «SIN VERIFICAR», pero hay ' + fmt(A.difSiga) + ' bienes SIGA por conciliar con la OCP y ' + fmt(A.sob.length) + ' bienes sin código patrimonial.') + ' El informe se genera con lo registrado; revise la pestaña Pendientes antes de firmarlo.') + '</p></div></div>' +
       '<div class="kpis">' +
-      kpi('Bienes en el Formato N° 07', fmt(t), 'Anexo 07 de la DIRINCIB PNP') +
+      kpi('Bienes en el Formato N° 07', fmt(t), 'Anexo 07 de la DIRINCIB PNP · ' + fmt(A.t212.length) + ' divisiones') +
       kpi('Con código patrimonial', fmt(A.pat.length), 'de ' + fmt(OCP.siga) + ' bienes SIGA (Oficio)') +
-      kpi('Sobrantes (código interno)', fmt(A.sob.length), pct(A.sob.length, t) + ' % del Formato') +
+      kpi('Sobrantes (sin código patrimonial)', fmt(A.sob.length), pct(A.sob.length, t) + ' % del Formato') +
       kpi('Verificados', fmt(ver), pct(ver, t) + ' % · ' + fmt(A.ubicados.length) + ' ubicados + ' + fmt(A.sobVer.length) + ' sobrantes') +
-      kpi('Sin verificar', fmt(pend), pct(pend, t) + ' % · ' + fmt(A.patPend.length) + ' SIGA + ' + fmt(A.sobPend.length) + ' sobrantes', pend ? 'crit' : '') +
-      kpi('Propuestos para baja', fmt(A.maloRows.length), 'estado malo o chatarra · ' + fmt(A.vidaUtilRows.length) + ' con vida útil cumplida') +
+      kpi('Sin verificar', fmt(pend), pend ? pct(pend, t) + ' % · ' + fmt(A.patPend.length) + ' SIGA + ' + fmt(A.sobPend.length) + ' sobrantes' : 'Ninguno marcado «SIN VERIFICAR»', pend ? 'crit' : '') +
+      kpi('Propuestos para baja', fmt(A.maloRows.length), 'estado malo o chatarra' + (A.cap.anio ? ' · ' + fmt(A.vidaUtilRows.length) + ' con vida útil cumplida' : ' · vida útil no determinable')) +
       '</div>' +
       '<div class="grid2">' +
       '<div class="panel"><h2>Cumplimiento del Oficio N° 365-2026 e instructivo</h2><ul class="checks">' + checks.map((c) => '<li><span class="chip ' + c[0] + '">' + lab[c[0]] + '</span><div>' + esc(c[1]) + '<small>' + esc(c[2]) + '</small></div></li>').join('') + '</ul></div>' +
@@ -200,11 +206,10 @@
       const u8 = async (blobOrBuf) => new Uint8Array(blobOrBuf instanceof Blob ? await blobOrBuf.arrayBuffer() : blobOrBuf);
       const informe = await window.docx.Packer.toBlob(Render.toDocx(A.blocks, window.docx));
       const oficio = await window.docx.Packer.toBlob(Render.toDocx(A.oficio, window.docx, { footer: 'Oficio de respuesta – Inventario AF 2026 – DIRINCIB PNP', title: 'Oficio de respuesta – Inventario AF 2026' }));
-      const xlsx = Exp.anexo7(window.XLSX, rows, meta);
       const zip = Exp.makeZip([
         { name: '1_Oficio_Respuesta_Inventario_AF2026.docx', data: await u8(oficio) },
         { name: '2_Informe_Final_Inventario_AF2026.docx', data: await u8(informe) },
-        { name: '3_Anexo_07_Formato_Inventario_AF2026.xlsx', data: await u8(xlsx) },
+        { name: '3_' + anexoName, data: anexoBytes },
       ]);
       await download(zip, 'Inventario_AF2026_DIRINCIB_oficio_informe_anexo7.zip');
       toast('ZIP con oficio, informe y Anexo 7 generado');
@@ -238,15 +243,15 @@
     const sel = (id, lab, opts) => '<div><label for="' + id + '">' + lab + '</label><select id="' + id + '">' + opts.map((o) => '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>').join('') + '</select></div>';
     $('#filters').innerHTML =
       '<div><label for="fq">Buscar</label><input id="fq" type="search" placeholder="Código, denominación, serie, usuario…"></div>' +
-      sel('ftipo', 'Tipo de código', [['', 'Todos'], ['pat', 'Patrimonial (SIGA)'], ['sob', 'Interno (sobrante)']]) +
+      sel('ftipo', 'Tipo de código', [['', 'Todos'], ['pat', 'Patrimonial (SIGA)'], ['sob', 'Sin código patrimonial (sobrante)']]) +
       sel('fver', 'Verificación', [['', 'Todos'], ['si', 'Verificados'], ['no', 'Sin verificar']]) +
       sel('fest', 'Estado', [['', 'Todos']].concat(['Bueno', 'Regular', 'Malo', 'Chatarra', 'RAEE', 'Sin dato'].map((e) => [e, e]))) +
       sel('fdiv', 'División', [['', 'Todas']].concat(divs.map((d) => [d, d === '(sin)' ? '(Sin división)' : Inv.sigla(d)]))) +
-      sel('fdir', 'Dirección', [['', 'Todas'], ['registrada', 'Registrada'], ['presunta', 'Presunta (*)'], ['invalida', 'No válida'], ['sin', 'Sin dirección']]) +
-      sel('fuser', 'Usuario final', [['', 'Todos'], ['si', 'Con usuario'], ['no', 'Sin usuario']]) +
-      sel('fbaja', 'Propuesta de baja', [['', 'Todos'], ['malo', 'Malo / chatarra'], ['vida', 'Vida útil cumplida']]);
+      (A.cap.dir ? sel('fdir', 'Dirección', [['', 'Todas'], ['registrada', 'Registrada'], ['presunta', 'Presunta (*)'], ['invalida', 'No válida'], ['sin', 'Sin dirección']]) : '') +
+      (A.cap.user ? sel('fuser', 'Usuario final', [['', 'Todos'], ['si', 'Con usuario'], ['no', 'Sin usuario']]) : '') +
+      sel('fbaja', 'Propuesta de baja', [['', 'Todos'], ['malo', 'Malo / chatarra']].concat(A.cap.anio ? [['vida', 'Vida útil cumplida']] : []));
     const map = { fq: 'q', ftipo: 'tipo', fver: 'ver', fest: 'est', fdiv: 'div', fdir: 'dir', fuser: 'user', fbaja: 'baja' };
-    Object.keys(map).forEach((id) => { const el = $('#' + id); el.value = F[map[id]]; el.addEventListener('input', () => { F[map[id]] = el.value; F.page = 0; renderGrid(); }); });
+    Object.keys(map).forEach((id) => { const el = $('#' + id); if (!el) return; el.value = F[map[id]]; el.addEventListener('input', () => { F[map[id]] = el.value; F.page = 0; renderGrid(); }); });
     renderGrid();
   }
   function renderGrid() {
@@ -254,8 +259,8 @@
     F.page = Math.min(F.page, pages - 1);
     $('#bienes-count').textContent = fmt(L.length) + ' de ' + fmt(A.total) + ' bienes';
     const slice = L.slice(F.page * PAGE, F.page * PAGE + PAGE);
-    $('#grid').innerHTML = '<thead><tr><th>N°</th><th>Código</th><th>Denominación</th><th>Marca / modelo</th><th>Serie</th><th>Estado</th><th>Uso</th><th>Verif.</th><th>División</th><th>Oficina</th><th>Usuario final</th><th>Dirección</th></tr></thead><tbody>' +
-      slice.map((r) => '<tr><td>' + r.n + '</td><td>' + esc(r.cod) + '</td><td>' + esc(r.den) + '</td><td>' + esc([r.marca, r.modelo].filter(Boolean).join(' / ')) + '</td><td>' + esc(r.serie || '') + '</td><td><span class="tag ' + (r.estN === 'Sin dato' ? 'SD' : r.estN) + '">' + r.estN + '</span></td><td>' + (r.uso === 'U' ? 'Uso' : r.uso === 'D' ? 'Desuso' : '—') + '</td><td>' + (r.ver ? 'Sí' : '<b>No</b>') + '</td><td>' + esc(Inv.sigla(r.divN)) + '</td><td>' + esc(r.ofi || '') + '</td><td>' + esc(r.user || '—') + '</td><td>' + esc(r.dir || '—') + '</td></tr>').join('') + '</tbody>';
+    $('#grid').innerHTML = '<thead><tr><th>N°</th><th>Código</th><th>Denominación</th><th>Marca / modelo</th><th>Serie</th><th>Estado</th><th>Uso</th><th>Verif.</th><th>División</th>' + (A.cap.ofi ? '<th>Oficina</th>' : '') + (A.cap.user ? '<th>Usuario final</th>' : '') + (A.cap.dir ? '<th>Dirección</th>' : '') + '</tr></thead><tbody>' +
+      slice.map((r) => '<tr><td>' + r.n + '</td><td>' + esc(r.cod) + '</td><td>' + esc(r.den) + '</td><td>' + esc([r.marca, r.modelo].filter(Boolean).join(' / ')) + '</td><td>' + esc(r.serie || '') + '</td><td><span class="tag ' + (r.estN === 'Sin dato' ? 'SD' : r.estN) + '">' + r.estN + '</span></td><td>' + (r.uso === 'U' ? 'Uso' : r.uso === 'D' ? 'Desuso' : '—') + '</td><td>' + (r.ver ? 'Sí' : '<b>No</b>') + '</td><td>' + esc(Inv.sigla(r.divN)) + '</td>' + (A.cap.ofi ? '<td>' + esc(r.ofi || '') + '</td>' : '') + (A.cap.user ? '<td>' + esc(r.user || '—') + '</td>' : '') + (A.cap.dir ? '<td>' + esc(r.dir || '—') + '</td>' : '') + '</tr>').join('') + '</tbody>';
     $('#pager').innerHTML = pages > 1 ? '<button class="btn ghost small" id="pg-prev"' + (F.page === 0 ? ' disabled' : '') + '>‹ Anterior</button><span>Página ' + (F.page + 1) + ' de ' + pages + '</span><button class="btn ghost small" id="pg-next"' + (F.page >= pages - 1 ? ' disabled' : '') + '>Siguiente ›</button>' : '';
     const p = $('#pg-prev'), n = $('#pg-next');
     if (p) p.onclick = () => { F.page--; renderGrid(); };
@@ -268,7 +273,9 @@
     const L = Inv.listados(A);
     const note = { ubicados: 'Anexo 1 del informe.', sobrantes: 'Anexo 2 del informe.', pendientes: 'Anexo 3 del informe.', faltantes: 'Ningún bien marcado «NO» en el Formato.', malo: 'Anexo 4 del informe (también impreso en el Word).', vidaUtil: '', vidautil: 'Anexo 5 del informe (también impreso en el Word).', sinusuario: 'Para identificar al usuario final.' };
     $('#v-listados').innerHTML = '<p class="hint" style="max-width:760px">Listados con código patrimonial y denominación que pide el instructivo. Se descargan en CSV (se abre con Excel).</p><div class="cards">' +
-      L.concat([{ id: 'todo', titulo: 'Formato N° 07 completo', rows: A.rows }]).map((l) => '<div class="lcard"><h3>' + esc(l.titulo) + '</h3><div class="n">' + fmt(l.rows.length) + '</div><p>' + esc(note[l.id] || 'Todos los registros con sus datos.') + '</p><button class="btn primary small" data-l="' + l.id + '"' + (l.rows.length ? '' : ' disabled') + '>Descargar CSV</button></div>').join('') + '</div>';
+      '<div class="lcard"><h3>Anexo N° 07 en Excel (formato original)</h3><div class="n">' + fmt(A.total) + '</div><p>El mismo archivo del Formato N° 07, con su estructura y formato originales.</p><button class="btn primary small" id="btn-anexo7">Descargar Excel</button></div>' +
+      L.concat([{ id: 'todo', titulo: 'Formato N° 07 completo (CSV)', rows: A.rows }]).map((l) => '<div class="lcard"><h3>' + esc(l.titulo) + '</h3><div class="n">' + fmt(l.rows.length) + '</div><p>' + esc(note[l.id] || 'Todos los registros con sus datos.') + '</p><button class="btn primary small" data-l="' + l.id + '"' + (l.rows.length ? '' : ' disabled') + '>Descargar CSV</button></div>').join('') + '</div>';
+    $('#btn-anexo7').addEventListener('click', () => download(anexoBlob(), anexoName));
     $$('#v-listados button[data-l]').forEach((b) => b.addEventListener('click', () => {
       const id = b.dataset.l, l = id === 'todo' ? { rows: A.rows } : Inv.listados(A).find((x) => x.id === id);
       download(new Blob([Inv.toCSV(l.rows)], { type: 'text/csv;charset=utf-8' }), 'listado_' + id + '.csv');
@@ -286,29 +293,20 @@
   $('#file-xlsx').addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     try {
-      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
-      const ws = wb.Sheets['ANEXO 07'] || wb.Sheets[wb.SheetNames[0]];
-      const grid = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
-      const h = grid.findIndex((r) => r[0] === 'N° DE ORDEN');
-      if (h < 0) throw new Error('No se encontró la fila de títulos «N° DE ORDEN» en la hoja ANEXO 07.');
-      const keys = ['n', 'cod', 'den', 'marca', 'modelo', 'tipo', 'color', 'serie', 'dim', 'otros', 'cond', 'est', 'sit', 'obs', 'placa', 'rod', 'oc', 'nea', 'pecosa', 'anio', 'dpto', 'prov', 'dist', 'dir', 'unidad', 'div', 'dpol', 'ofi', 'grado', 'user'];
-      const out = [];
-      for (let i = h + 1; i < grid.length; i++) {
-        const g = grid[i]; if (typeof g[0] !== 'number') continue;
-        const rec = {};
-        keys.forEach((k, j) => { const v = g[j]; if (v == null || (typeof v === 'string' && !v.trim())) return; rec[k] = k === 'n' ? Math.round(v) : String(v).trim(); });
-        out.push(rec);
-      }
+      const buf0 = await f.arrayBuffer();
+      const wb = XLSX.read(buf0, { type: 'array' });
+      const lec = Leer.parse(XLSX, wb), out = lec.rows;
       if (!out.length) throw new Error('La hoja no tiene bienes.');
-      const cell = (a) => (ws[a] ? ws[a].v : null);
-      let fecha = cell('Q4'); if (typeof fecha === 'number') fecha = XLSX.SSF.format('dd/mm/yyyy', fecha);
-      rows = out; meta = { entidad: cell('D4'), fecha: fecha || meta.fecha };
+      anexoBytes = new Uint8Array(buf0); anexoName = f.name;
+      try { localStorage.setItem('inv2026_xlsx', JSON.stringify({ name: anexoName, b64: u8ToB64(anexoBytes) })); } catch (err) { /* demasiado grande para guardar */ }
+      rows = out; meta = Object.assign({ entidad: 'DIRINCIB PNP' }, lec.meta);
       try { localStorage.setItem(LS_D, JSON.stringify({ rows, meta })); } catch (err) { /* muy grande para guardar: se usa en esta sesión */ }
       recompute(); show(current); toast('Formato N° 07 cargado: ' + fmt(out.length) + ' bienes');
     } catch (err) { console.error(err); toast('No se pudo importar: ' + err.message); }
   });
   $('#btn-reset').addEventListener('click', () => {
-    try { localStorage.removeItem(LS_D); } catch (e) { /* ok */ }
+    try { localStorage.removeItem(LS_D); localStorage.removeItem('inv2026_xlsx'); } catch (e) { /* ok */ }
+    anexoBytes = b64ToU8(window.ANEXO7_B64); anexoName = window.ANEXO7_NAME;
     rows = window.INV_ROWS_ORIG; meta = window.INV_META_ORIG; recompute(); show(current); toast('Se restauró el Formato N° 07 original');
   });
 
