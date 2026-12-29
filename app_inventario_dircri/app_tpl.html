@@ -32,12 +32,12 @@ tr:hover td{background:#f3f8ff;cursor:pointer}tr.sel td{background:#dbe9ff}
 <select id="fd" onchange="render()"><option value="">Departamento: todos</option></select>
 <select id="fr" onchange="render()"><option value="">Responsable: todos</option></select>
 <span id="chips"></span><span id="cnt"></span></div>
-<main><div class="tw"><table><thead><tr><th>N°</th><th>Código</th><th>Denominación</th><th>Marca</th><th>Modelo</th><th>Serie</th><th>Estado</th><th>Situación</th><th>Dpto.</th><th>Ubicación</th><th>Responsable</th><th>Validación</th></tr></thead><tbody id="tb"></tbody></table></div>
+<main><div class="tw"><table><thead><tr><th>N°</th><th>Código</th><th>Denominación</th><th>Marca</th><th>Modelo</th><th>Serie</th><th>Estado</th><th>Situación</th><th>Dpto.</th><th>Ubicación</th><th>Responsable</th><th>Inventariado SIGA</th><th>DNI/CIP usuario</th><th>Validación</th></tr></thead><tbody id="tb"></tbody></table></div>
 <div id="panel"></div></main>
 <script>/*SHEETJS*/</script>
 <script>
 const ORIGINAL=/*DATA*/;
-const KEY="inventario_dircri_v1";
+const KEY="inventario_dircri_v2";
 let D=JSON.parse(localStorage.getItem(KEY)||"null")||JSON.parse(JSON.stringify(ORIGINAL));
 let sel=null,fe="";
 const $=id=>document.getElementById(id);
@@ -56,14 +56,14 @@ function estadoTxt(d){return d.validacion||(norm(d.codigo)==="S/C"?"S/C":"")}
 function filtrados(){const q=norm($("q").value),fd=$("fd").value,fr=$("fr").value;
   return D.filter(d=>(!q||norm(Object.values(d).join(" ")).includes(q))&&(!fd||d.departamento===fd)&&(!fr||d.responsable===fr)&&(!fe||(fe==="ALERTA"?d._w.length:estadoTxt(d).startsWith(fe))))}
 function render(){calcular();const L=filtrados();
-  $("tb").innerHTML=L.map(d=>`<tr class="${sel===d?'sel':''}" onclick="abrir(${D.indexOf(d)})"><td>${esc(d.N)}</td><td>${esc(d.codigo)}</td><td title="${esc(d.denominacion)}">${esc(d.denominacion)}</td><td>${esc(d.marca)}</td><td>${esc(d.modelo)}</td><td>${esc(d.serie)}</td><td>${esc(d.estado)}</td><td>${esc(d.situacion)}</td><td>${esc(d.departamento)}</td><td>${esc(d.ubicacion)}</td><td>${esc(d.responsable)}</td><td><span class="b ${clase(estadoTxt(d))}">${esc(estadoTxt(d).slice(0,34))}</span>${d._w.length?' <span class="warn" title="'+esc(d._w.join("; "))+'">⚠</span>':''}</td></tr>`).join("");
+  $("tb").innerHTML=L.map(d=>`<tr class="${sel===d?'sel':''}" onclick="abrir(${D.indexOf(d)})"><td>${esc(d.N)}</td><td>${esc(d.codigo)}</td><td title="${esc(d.denominacion)}">${esc(d.denominacion)}</td><td>${esc(d.marca)}</td><td>${esc(d.modelo)}</td><td>${esc(d.serie)}</td><td>${esc(d.estado)}</td><td>${esc(d.situacion)}</td><td>${esc(d.departamento)}</td><td>${esc(d.ubicacion)}</td><td>${esc(d.responsable)}</td><td>${esc(d.inv_siga)}</td><td>${esc(d.dni_usuario)}</td><td><span class="b ${clase(estadoTxt(d))}">${esc(estadoTxt(d).slice(0,34))}</span>${d._w.length?' <span class="warn" title="'+esc(d._w.join("; "))+'">⚠</span>':''}</td></tr>`).join("");
   $("cnt").textContent=L.length+" de "+D.length+" bienes";
   const g={};D.forEach(d=>{const k=estadoTxt(d).split(" (")[0].split(" -")[0]||"(sin estado)";g[k]=(g[k]||0)+1});
   $("chips").innerHTML=Object.entries(g).map(([k,n])=>`<span class="chip ${fe===k?'on':''}" onclick="fe=(fe==='${k}'?'':'${k}');render()">${esc(k)}: ${n}</span>`).join("")+`<span class="chip ${fe==='ALERTA'?'on':''}" onclick="fe=(fe==='ALERTA'?'':'ALERTA');render()">⚠ Alertas: ${D.filter(d=>d._w.length).length}</span>`}
 function llenarSel(){const f=(id,k)=>{const v=[...new Set(D.map(d=>d[k]).filter(Boolean))].sort();$(id).innerHTML=$(id).options[0].outerHTML+v.map(x=>`<option>${esc(x)}</option>`).join("")};f("fd","departamento");f("fr","responsable")}
 const CAMPOS=[["codigo","Código patrimonial (12 dígitos, SOB-n o S/C)"],["denominacion","Denominación"],["marca","Marca"],["modelo","Modelo"],["serie","Serie"],["color","Color"],["dimensiones","Dimensiones"],["situacion","Situación (USO/DESUSO)"],["estado","Estado (R/B/M)"],["division","División"],["departamento","Departamento"],["ubicacion","Ubicación / oficina"],["observaciones","Observaciones"],["grado","Grado"],["responsable","Responsable (APELLIDOS, Nombres)"]];
 function abrir(i){sel=D[i];const d=sel;$("panel").style.display="block";
-  $("panel").innerHTML=`<b>Bien N° ${esc(d.N)}</b><div class="b ${clase(estadoTxt(d))}" style="margin:4px 0">${esc(estadoTxt(d))}</div><div class="warn">${esc(d._w.join(" · "))}</div><div style="font-size:12px;color:#56657a">${esc(d.detalle||"")}</div>`+
+  $("panel").innerHTML=`<b>Bien N° ${esc(d.N)}</b><div class="b ${clase(estadoTxt(d))}" style="margin:4px 0">${esc(estadoTxt(d))}</div><div class="warn">${esc(d._w.join(" · "))}</div><div style="font-size:12px;color:#56657a">${esc(d.detalle||"")}</div><div style="font-size:12px;margin-top:4px"><b>SIGA 2026:</b> inventariado ${esc(d.inv_siga||"-")} · usuario ${esc(d.dni_usuario||"-")}<br>${esc(d.actualizacion||"")}</div>`+
   CAMPOS.map(([k,t])=>`<label>${t}</label><input id="c_${k}" value="${esc(d[k])}">`).join("")+
   `<div class="row"><button class="p" onclick="aplicar(${i})">Guardar cambios</button><button onclick="sel=null;$('panel').style.display='none';render()">Cerrar</button><button class="d" onclick="borrar(${i})">Eliminar</button></div>`;render()}
 function aplicar(i){const d=D[i];CAMPOS.forEach(([k])=>{let v=$("c_"+k).value.trim();d[k]=v});d.codigo=d.codigo||"S/C";d.detalle=(d.detalle||"")+" [Editado a mano "+new Date().toLocaleDateString()+"]";guardar();llenarSel();abrir(i)}

@@ -1,6 +1,7 @@
-GESTOR DE INVENTARIO DIRCRI PNP - uso local
-1. Copie inventario_dircri.html a su computadora.
-2. Haga doble clic: se abre en el navegador. No instala nada ni necesita internet.
-3. Los cambios se guardan solos en ese navegador. Use "Exportar Excel" para sacar copia.
-Funciones: buscar, filtrar, editar/crear/eliminar bienes, alertas (código o serie repetidos, formato), importar Excel, exportar Excel y plantillas DEPINCRIS y usuarios finales.
-Nota: los datos de los archivos SIGA 2026 e inventario 2025 aun NO estan cargados; contiene el inventario DIVINEC (475 bienes).
+GESTOR DE INVENTARIO DIRCRI PNP - aplicacion local (sin internet, sin nube)
+1. Descomprima la carpeta completa en su computadora (por ejemplo en Documentos).
+2. Haga doble clic en Abrir_Inventario.bat: se abre en una ventana propia de Chrome (o Edge).
+   Si no tiene Chrome ni Edge, se abre con su navegador normal.
+3. Para tener un icono en el escritorio: clic derecho en Abrir_Inventario.bat > Enviar a > Escritorio (crear acceso directo).
+Los datos se guardan en su computadora (en el perfil del navegador). Use "Exportar Excel" como respaldo.
+Importante: abra siempre con Abrir_Inventario.bat, para ver los mismos datos.
