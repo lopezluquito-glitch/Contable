@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Gestor de inventario DIRCRI PNP</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{font:14px/1.4 Segoe UI,Arial,sans-serif;margin:0;background:#f3f5f8;color:#1c2733}
+header{background:#14365f;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:17px;margin:0 12px 0 0}button,select,input{font:inherit}
+button{background:#fff;color:#14365f;border:0;border-radius:4px;padding:6px 10px;cursor:pointer}button:hover{background:#dbe7f7}
+button.p{background:#2e7d32;color:#fff}button.d{background:#b3261e;color:#fff}
+.bar{padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar input,.bar select{padding:6px 8px;border:1px solid #b7c2d0;border-radius:4px;background:#fff}
+#q{width:280px}.chip{border:1px solid #b7c2d0;background:#fff;border-radius:14px;padding:3px 10px;cursor:pointer;font-size:12px}
+.chip.on{background:#14365f;color:#fff;border-color:#14365f}
+main{display:flex;gap:10px;padding:0 16px 16px}.tw{flex:1;overflow:auto;max-height:calc(100vh - 150px);background:#fff;border-radius:6px;box-shadow:0 1px 3px #0002}
+table{border-collapse:collapse;width:100%}th{position:sticky;top:0;background:#e6ecf4;text-align:left;padding:6px 8px;font-size:12px;white-space:nowrap;z-index:1}
+td{padding:5px 8px;border-top:1px solid #e8edf3;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+tr:hover td{background:#f3f8ff;cursor:pointer}tr.sel td{background:#dbe9ff}
+.b{padding:1px 7px;border-radius:10px;font-size:11px}.ok{background:#c6efce}.ob{background:#ffeb9c}.as{background:#bdd7ee}.sc{background:#f8cbad}.er{background:#ff9b9b}
+#panel{width:360px;background:#fff;border-radius:6px;padding:12px;box-shadow:0 1px 3px #0002;max-height:calc(100vh - 150px);overflow:auto;display:none}
+#panel label{display:block;font-size:11px;color:#56657a;margin-top:7px}#panel input,#panel select,#panel textarea{width:100%;padding:5px;border:1px solid #b7c2d0;border-radius:4px}
+.warn{color:#b3261e;font-size:12px}.row{display:flex;gap:6px;margin-top:10px}
+#msg{margin-left:auto;font-size:12px}
+</style></head><body>
+<header><h1>Gestor de inventario DIRCRI PNP</h1>
+<button onclick="document.getElementById('f').click()">Importar Excel</button><input type="file" id="f" accept=".xlsx,.xls" hidden>
+<button onclick="exportar()">Exportar Excel</button>
+<button onclick="plantillaDepincris()">Plantilla sobrantes (DEPINCRIS)</button>
+<button onclick="plantillaUsuarios()">Plantilla usuarios finales</button>
+<button onclick="nuevo()">+ Nuevo bien</button>
+<button class="d" onclick="restaurar()">Restaurar datos originales</button><span id="msg"></span></header>
+<div class="bar"><input id="q" placeholder="Buscar: código, denominación, serie, responsable..." oninput="render()">
+<select id="fd" onchange="render()"><option value="">Departamento: todos</option></select>
+<select id="fr" onchange="render()"><option value="">Responsable: todos</option></select>
+<span id="chips"></span><span id="cnt"></span></div>
+<main><div class="tw"><table><thead><tr><th>N°</th><th>Código</th><th>Denominación</th><th>Marca</th><th>Modelo</th><th>Serie</th><th>Estado</th><th>Situación</th><th>Dpto.</th><th>Ubicación</th><th>Responsable</th><th>Validación</th></tr></thead><tbody id="tb"></tbody></table></div>
+<div id="panel"></div></main>
+<script>/*SHEETJS*/</script>
+<script>
+const ORIGINAL=/*DATA*/;
+const KEY="inventario_dircri_v1";
+let D=JSON.parse(localStorage.getItem(KEY)||"null")||JSON.parse(JSON.stringify(ORIGINAL));
+let sel=null,fe="";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const norm=s=>String(s??"").trim().toUpperCase();
+const sinSerie=s=>["","S/S","SN","S/N","NAN","NONE"].includes(norm(s));
+function guardar(){localStorage.setItem(KEY,JSON.stringify(D));$("msg").textContent="Guardado "+new Date().toLocaleTimeString()}
+function clase(v){v=norm(v);if(v.startsWith("VÁLIDO"))return"ok";if(v.startsWith("OBSERVADO"))return"ob";if(v.includes("ASIGNADO")||v.includes("SOB"))return"as";if(v.startsWith("S/C"))return"sc";return"er"}
+function calcular(){ // duplicados y formato
+  const cc={},ss={};D.forEach(d=>{const c=norm(d.codigo);if(c&&c!=="S/C")cc[c]=(cc[c]||0)+1;const s=norm(d.serie);if(!sinSerie(s))ss[s]=(ss[s]||0)+1});
+  D.forEach(d=>{const w=[];const c=norm(d.codigo);
+    if(c&&c!=="S/C"){if(!/^\d{12}$/.test(c)&&!/^SOB-\d+$/.test(c)&&!/^INT_\d+$/.test(c))w.push("formato de código no válido");if(cc[c]>1)w.push("código repetido")}
+    if(!sinSerie(d.serie)&&ss[norm(d.serie)]>1)w.push("serie repetida");
+    if(!String(d.denominacion).trim())w.push("falta denominación");d._w=w})}
+function estadoTxt(d){return d.validacion||(norm(d.codigo)==="S/C"?"S/C":"")}
+function filtrados(){const q=norm($("q").value),fd=$("fd").value,fr=$("fr").value;
+  return D.filter(d=>(!q||norm(Object.values(d).join(" ")).includes(q))&&(!fd||d.departamento===fd)&&(!fr||d.responsable===fr)&&(!fe||(fe==="ALERTA"?d._w.length:estadoTxt(d).startsWith(fe))))}
+function render(){calcular();const L=filtrados();
+  $("tb").innerHTML=L.map(d=>`<tr class="${sel===d?'sel':''}" onclick="abrir(${D.indexOf(d)})"><td>${esc(d.N)}</td><td>${esc(d.codigo)}</td><td title="${esc(d.denominacion)}">${esc(d.denominacion)}</td><td>${esc(d.marca)}</td><td>${esc(d.modelo)}</td><td>${esc(d.serie)}</td><td>${esc(d.estado)}</td><td>${esc(d.situacion)}</td><td>${esc(d.departamento)}</td><td>${esc(d.ubicacion)}</td><td>${esc(d.responsable)}</td><td><span class="b ${clase(estadoTxt(d))}">${esc(estadoTxt(d).slice(0,34))}</span>${d._w.length?' <span class="warn" title="'+esc(d._w.join("; "))+'">⚠</span>':''}</td></tr>`).join("");
+  $("cnt").textContent=L.length+" de "+D.length+" bienes";
+  const g={};D.forEach(d=>{const k=estadoTxt(d).split(" (")[0].split(" -")[0]||"(sin estado)";g[k]=(g[k]||0)+1});
+  $("chips").innerHTML=Object.entries(g).map(([k,n])=>`<span class="chip ${fe===k?'on':''}" onclick="fe=(fe==='${k}'?'':'${k}');render()">${esc(k)}: ${n}</span>`).join("")+`<span class="chip ${fe==='ALERTA'?'on':''}" onclick="fe=(fe==='ALERTA'?'':'ALERTA');render()">⚠ Alertas: ${D.filter(d=>d._w.length).length}</span>`}
+function llenarSel(){const f=(id,k)=>{const v=[...new Set(D.map(d=>d[k]).filter(Boolean))].sort();$(id).innerHTML=$(id).options[0].outerHTML+v.map(x=>`<option>${esc(x)}</option>`).join("")};f("fd","departamento");f("fr","responsable")}
+const CAMPOS=[["codigo","Código patrimonial (12 dígitos, SOB-n o S/C)"],["denominacion","Denominación"],["marca","Marca"],["modelo","Modelo"],["serie","Serie"],["color","Color"],["dimensiones","Dimensiones"],["situacion","Situación (USO/DESUSO)"],["estado","Estado (R/B/M)"],["division","División"],["departamento","Departamento"],["ubicacion","Ubicación / oficina"],["observaciones","Observaciones"],["grado","Grado"],["responsable","Responsable (APELLIDOS, Nombres)"]];
+function abrir(i){sel=D[i];const d=sel;$("panel").style.display="block";
+  $("panel").innerHTML=`<b>Bien N° ${esc(d.N)}</b><div class="b ${clase(estadoTxt(d))}" style="margin:4px 0">${esc(estadoTxt(d))}</div><div class="warn">${esc(d._w.join(" · "))}</div><div style="font-size:12px;color:#56657a">${esc(d.detalle||"")}</div>`+
+  CAMPOS.map(([k,t])=>`<label>${t}</label><input id="c_${k}" value="${esc(d[k])}">`).join("")+
+  `<div class="row"><button class="p" onclick="aplicar(${i})">Guardar cambios</button><button onclick="sel=null;$('panel').style.display='none';render()">Cerrar</button><button class="d" onclick="borrar(${i})">Eliminar</button></div>`;render()}
+function aplicar(i){const d=D[i];CAMPOS.forEach(([k])=>{let v=$("c_"+k).value.trim();d[k]=v});d.codigo=d.codigo||"S/C";d.detalle=(d.detalle||"")+" [Editado a mano "+new Date().toLocaleDateString()+"]";guardar();llenarSel();abrir(i)}
+function borrar(i){if(confirm("¿Eliminar este bien del inventario?")){D.splice(i,1);sel=null;$("panel").style.display="none";guardar();llenarSel();render()}}
+function nuevo(){D.push({N:D.length+1,codigo:"S/C",interno:"",denominacion:"NUEVO BIEN",marca:"",modelo:"",material:"",color:"",placa_rodaje:"",placa_interna:"",serie:"",dimensiones:"",situacion:"USO",estrategico:"",estado:"R",division:"DIVINEC",departamento:"",ubicacion:"",observaciones:"",grado:"",responsable:"",validacion:"S/C - NUEVO",detalle:""});guardar();render();abrir(D.length-1)}
+function restaurar(){if(confirm("Se perderán los cambios hechos en esta aplicación. ¿Restaurar los datos originales?")){localStorage.removeItem(KEY);D=JSON.parse(JSON.stringify(ORIGINAL));sel=null;$("panel").style.display="none";llenarSel();render()}}
+function descargar(wb,n){XLSX.writeFile(wb,n)}
+function exportar(){calcular();const H=["N° DE ORDEN","CÓDIGO PATRIMONIAL","CÓDIGO INTERNO","DENOMINACIÓN","MARCA","MODELO","TIPO MATERIAL","COLOR","PLACA RODAJE","PLACA INTERNA","SERIE","DIMENSIONES","SITUACIÓN","BIEN ESTRATÉGICO","ESTADO","DIVISIÓN","DEPARTAMENTO","DESCRIPCIÓN","OBSERVACIONES","GRADO","APELLIDOS Y NOMBRES","VALIDACIÓN","DETALLE","ALERTAS"];
+  const rows=D.map((d,i)=>[i+1,/^\d{12}$/.test(d.codigo)?Number(d.codigo):d.codigo,d.interno,d.denominacion,d.marca,d.modelo,d.material,d.color,d.placa_rodaje,d.placa_interna,d.serie,d.dimensiones,d.situacion,d.estrategico,d.estado,d.division,d.departamento,d.ubicacion,d.observaciones,d.grado,d.responsable,d.validacion,d.detalle,d._w.join("; ")]);
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([H,...rows]),"Inventario");descargar(wb,"inventario_dircri_actualizado.xlsx")}
+const ESTADO={R:"REGULAR",B:"BUENO",M:"MALO"};
+function plantillaDepincris(){const L=D.filter(d=>/^SOB-/.test(norm(d.codigo))||norm(d.codigo)==="S/C");
+  if(!confirm("Se exportarán "+L.length+" bienes (con código SOB o sin código) en la plantilla DEPINCRIS. El código SOB queda vacío: el sistema asigna el siguiente SOB-n. ¿Continuar?"))return;
+  const H=["CODIGO PATRIMONIAL","TIPO DE CODIGO","CODIGO ANTERIOR","TIPO DE BIEN","DENOMINACIÓN","MARCA","MODELO","COLOR","PLACA RODAJE","PLACA INTERNA","N° MOTOR","SERIE","DIMENSIONES","SITUACIÓN","ESTADO","OBSERVACIÓN","OFICINA","UBICADO"];
+  const rows=L.map(d=>["","SOBRANTE","","BIENES MUEBLES",d.denominacion,d.marca,d.modelo,d.color,d.placa_rodaje,d.placa_interna,"",d.serie,d.dimensiones,norm(d.situacion)==="DEUSO"?"DESUSO":d.situacion,ESTADO[norm(d.estado)]||d.estado,[d.observaciones,(d.grado||d.responsable)?"Usuario: "+(d.grado+" "+d.responsable).trim():""].filter(Boolean).join("; "),d.ubicacion,"SI"]);
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([H,...rows]),"DEPINCRIS");descargar(wb,"plantilla_depincris.xlsx")}
+function plantillaUsuarios(){const m={};D.forEach(d=>{const r=(d.responsable||"").trim();if(!r||!r.includes(","))return;const [a,n]=r.split(",",2).map(x=>x.trim().toUpperCase());m[a+"|"+n]=[a,n,"",""]});
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([["apellidos","nombres","tipo_documento","numero_documento"],...Object.values(m).sort()]),"Usuarios finales");descargar(wb,"plantilla_usuarios_finales.xlsx");
+  alert("Se exportaron "+Object.keys(m).length+" usuarios. El tipo y número de documento (DNI o CIP) deben completarse a mano.")}
+$("f").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{try{
+  const wb=XLSX.read(ev.target.result,{type:"array"});const ws=wb.Sheets[wb.SheetNames[0]];const A=XLSX.utils.sheet_to_json(ws,{header:1,defval:""});
+  let h=A.findIndex(r=>r.some(c=>/C[ÓO]DIGO PATRIMONIAL/i.test(String(c))));if(h<0)throw new Error("No encontré la columna «CÓDIGO PATRIMONIAL» en la primera hoja.");
+  const H=A[h].map(c=>String(c).trim().toUpperCase());const ix=(...n)=>H.findIndex(c=>n.some(x=>c.startsWith(x)));
+  const M={codigo:ix("CÓDIGO PATRIMONIAL","CODIGO PATRIMONIAL"),denominacion:ix("DENOMIN"),marca:ix("MARCA"),modelo:ix("MODELO"),color:ix("COLOR"),serie:ix("SERIE"),dimensiones:ix("DIMENSIONES"),situacion:ix("SITUACI"),estado:ix("ESTADO"),division:ix("DIVISI"),departamento:ix("DEPARTAMENTO"),ubicacion:ix("DESCRIPCI","OFICINA"),observaciones:ix("OBSERVACI"),grado:ix("GRADO"),responsable:ix("APELLIDOS")};
+  const nuevos=[];for(let i=h+1;i<A.length;i++){const r=A[i];const den=M.denominacion>=0?String(r[M.denominacion]).trim():"";if(!den)continue;const d={N:nuevos.length+1,interno:"",material:"",placa_rodaje:"",placa_interna:"",estrategico:"",validacion:"",detalle:"Importado de "+f.name};
+    for(const k in M)d[k]=M[k]>=0?String(r[M[k]]).trim():"";d.codigo=d.codigo.replace(/\.0$/,"")||"S/C";nuevos.push(d)}
+  if(!confirm("Se leyeron "+nuevos.length+" bienes de «"+f.name+"». ¿Reemplazar el inventario actual (OK) o cancelar?"))return;
+  D=nuevos;sel=null;$("panel").style.display="none";guardar();llenarSel();render()}catch(err){alert("No se pudo importar: "+err.message)}};r.readAsArrayBuffer(f);e.target.value=""});
+llenarSel();render();
+</script></body></html>
